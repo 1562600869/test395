@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>学习进度分享</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📚 学习进度分享</h1>
+            <p>看看我在学什么</p>
+        </header>
+
+        <div id="shareContent">
+            <div class="empty-state">
+                <p>加载中...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const token = window.location.pathname.split('/').pop();
+        
+        async function loadShareData() {
+            try {
+                const response = await fetch(`/api/share/${token}`);
+                if (!response.ok) {
+                    throw new Error('分享链接无效或已过期');
+                }
+                const data = await response.json();
+                renderShareContent(data);
+            } catch (error) {
+                document.getElementById('shareContent').innerHTML = `
+                    <div class="panel">
+                        <div class="empty-state">
+                            <p>❌ ${error.message}</p>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function renderShareContent(data) {
+            const { goal, records } = data;
+            
+            const resourceProgress = {};
+            const totalLearned = records.reduce((sum, r) => sum + r.amount, 0);
+            
+            records.forEach(record => {
+                if (record.resource_id) {
+                    if (!resourceProgress[record.resource_id]) {
+                        resourceProgress[record.resource_id] = 0;
+                    }
+                    resourceProgress[record.resource_id] += record.amount;
+                }
+            });
+            
+            let totalPercent = 0;
+            let validResources = 0;
+            
+            goal.resources.forEach(resource => {
+                const learned = resourceProgress[resource.id] || 0;
+                if (resource.total > 0) {
+                    const percent = Math.min(100, (learned / resource.total) * 100);
+                    totalPercent += percent;
+                    validResources++;
+                }
+            });
+            
+            const progressPercent = validResources > 0 ? (totalPercent / validResources).toFixed(1) : 0;
+
+            let html = `
+                <div class="panel">
+                    <h2>${goal.name}</h2>
+                    ${goal.description ? `<p style="color: #666; margin-bottom: 20px;">${goal.description}</p>` : ''}
+                    
+                    <div style="margin-bottom: 25px;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                            <span style="color: #333; font-weight: 500;">整体进度（资源平均）</span>
+                            <span style="color: #667eea; font-weight: bold;">${progressPercent}%</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: ${progressPercent}%"></div>
+                        </div>
+                        <div style="margin-top: 10px; color: #666; font-size: 0.9rem;">
+                            已学习 ${totalLearned.toFixed(1)} / ${goal.total_hours} 小时
+                            ${goal.deadline ? ` · 截止日期: ${goal.deadline}` : ''}
+                        </div>
+                    </div>
+
+                    <h3 style="color: #333; margin: 25px 0 15px;">📚 学习资源</h3>
+            `;
+
+            if (goal.resources.length > 0) {
+                goal.resources.forEach(resource => {
+                    const learned = resourceProgress[resource.id] || 0;
+                    const resPercent = resource.total > 0 ? Math.min(100, (learned / resource.total) * 100).toFixed(1) : 0;
+                    
+                    html += `
+                        <div style="padding: 15px; background: #f8f9fa; border-radius: 8px; margin-bottom: 10px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                <div>
+                                    <span style="font-weight: 500; color: #333;">${resource.name}</span>
+                                    <span style="margin-left: 8px; background: #667eea; color: white; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem;">${resource.type}</span>
+                                </div>
+                                <span style="color: #667eea; font-weight: bold;">${resPercent}%</span>
+                            </div>
+                            <div class="progress-bar" style="height: 8px;">
+                                <div class="progress-fill" style="width: ${resPercent}%"></div>
+                            </div>
+                            <div style="margin-top: 5px; color: #666; font-size: 0.85rem;">
+                                已学 ${learned.toFixed(1)} / ${resource.total}
+                            </div>
+                        </div>
+                    `;
+                });
+            } else {
+                html += `<p style="color: #999;">暂无学习资源</p>`;
+            }
+
+            html += `
+                    <h3 style="color: #333; margin: 25px 0 15px;">📝 最近学习记录</h3>
+            `;
+
+            const sortedRecords = [...records].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 10);
+            
+            if (sortedRecords.length > 0) {
+                sortedRecords.forEach(record => {
+                    html += `
+                        <div style="padding: 12px; background: #f8f9fa; border-radius: 8px; margin-bottom: 8px;">
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                                <span style="font-weight: 500; color: #333;">${record.resource_name || '未指定资源'}</span>
+                                <span style="color: #667eea; font-weight: bold;">+${record.amount}</span>
+                            </div>
+                            <div style="color: #666; font-size: 0.8rem;">${record.date}</div>
+                            ${record.notes ? `<div style="color: #555; margin-top: 5px; font-size: 0.9rem;">${record.notes}</div>` : ''}
+                        </div>
+                    `;
+                });
+            } else {
+                html += `<p style="color: #999;">暂无学习记录</p>`;
+            }
+
+            html += `
+                </div>
+                
+                <div class="panel" style="margin-top: 25px;">
+                    <h3 style="color: #333; margin-bottom: 15px;">📊 学习统计</h3>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px;">
+                        <div style="text-align: center; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+                            <div style="font-size: 2rem; font-weight: bold; color: #667eea;">${totalLearned.toFixed(1)}</div>
+                            <div style="color: #666; font-size: 0.9rem;">总学习时长 (小时)</div>
+                        </div>
+                        <div style="text-align: center; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+                            <div style="font-size: 2rem; font-weight: bold; color: #667eea;">${records.length}</div>
+                            <div style="color: #666; font-size: 0.9rem;">学习记录 (条)</div>
+                        </div>
+                        <div style="text-align: center; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+                            <div style="font-size: 2rem; font-weight: bold; color: #667eea;">${goal.resources.length}</div>
+                            <div style="color: #666; font-size: 0.9rem;">学习资源 (个)</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('shareContent').innerHTML = html;
+        }
+
+        loadShareData();
+    </script>
+</body>
+</html>

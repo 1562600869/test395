@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>学习进度追踪平台</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📚 学习进度追踪平台</h1>
+            <p>追踪你的学习目标，记录每一点进步</p>
+        </header>
+
+        <div class="stats-bar">
+            <div class="stat-card">
+                <h3>🔥 连续学习</h3>
+                <span class="value" id="streakValue">0</span>
+                <span class="unit">天</span>
+            </div>
+            <div class="stat-card">
+                <h3>📖 总学习时长</h3>
+                <span class="value" id="totalHours">0</span>
+                <span class="unit">小时</span>
+            </div>
+            <div class="stat-card">
+                <h3>🎯 进行中目标</h3>
+                <span class="value" id="activeGoals">0</span>
+                <span class="unit">个</span>
+            </div>
+            <div class="stat-card">
+                <h3>📝 学习记录</h3>
+                <span class="value" id="totalRecords">0</span>
+                <span class="unit">条</span>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="panel">
+                <h2>
+                    <span>🎯 学习目标</span>
+                    <button class="btn btn-small" onclick="openGoalModal()">+ 新建目标</button>
+                </h2>
+                <div id="goalList" class="goal-list"></div>
+            </div>
+
+            <div class="panel">
+                <h2>📊 近30天学习趋势</h2>
+                <div class="chart-container">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-content" id="goalDetailSection" style="display: none;">
+            <div class="panel">
+                <div id="goalWarnings"></div>
+                <h2 id="goalDetailTitle">
+                    <span>目标详情</span>
+                    <div class="actions">
+                        <button class="btn btn-small btn-secondary" onclick="openShareModal()">🔗 分享</button>
+                        <button class="btn btn-small btn-secondary" onclick="openEditGoalModal()">✏️ 编辑</button>
+                        <button class="btn btn-small btn-danger" onclick="deleteGoal()">🗑️ 删除</button>
+                    </div>
+                </h2>
+                <div id="goalDetailContent"></div>
+            </div>
+
+            <div class="panel">
+                <h2>📚 学习资源</h2>
+                <button class="btn btn-small" onclick="openResourceModal()" style="margin-bottom: 15px;">+ 添加资源</button>
+                <div id="resourceList" class="resource-list"></div>
+
+                <h3 style="margin-top: 25px; color: #333;">📝 记录学习</h3>
+                <div class="record-form">
+                    <div class="form-group">
+                        <label>选择资源</label>
+                        <select id="recordResource"></select>
+                    </div>
+                    <div class="form-group">
+                        <label>学习量（小时/页数）</label>
+                        <input type="number" id="recordAmount" step="0.1" min="0" placeholder="例如：2.5">
+                    </div>
+                    <div class="form-group">
+                        <label>日期</label>
+                        <input type="date" id="recordDate">
+                    </div>
+                    <div class="form-group">
+                        <label>学习笔记</label>
+                        <textarea id="recordNotes" rows="3" placeholder="记录今天学到了什么..."></textarea>
+                    </div>
+                    <button class="btn" onclick="addRecord()">保存记录</button>
+                </div>
+
+                <h3 style="margin-top: 25px; color: #333;">历史记录</h3>
+                <div id="recordsList" class="records-list"></div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>📅 学习日历</h2>
+            <div id="calendarContainer" class="calendar-container"></div>
+            <div class="heatmap-legend">
+                <span>少</span>
+                <div class="cell" style="background: #ebedf0;"></div>
+                <div class="cell" style="background: #9be9a8;"></div>
+                <div class="cell" style="background: #40c463;"></div>
+                <div class="cell" style="background: #30a14e;"></div>
+                <div class="cell" style="background: #216e39;"></div>
+                <span>多</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="goalModal" class="modal">
+        <div class="modal-content">
+            <h2 id="goalModalTitle">新建学习目标</h2>
+            <div class="form-group">
+                <label>目标名称 *</label>
+                <input type="text" id="goalName" placeholder="例如：学习Python编程">
+            </div>
+            <div class="form-group">
+                <label>描述</label>
+                <textarea id="goalDescription" rows="3" placeholder="描述你的学习目标..."></textarea>
+            </div>
+            <div class="form-group">
+                <label>截止日期</label>
+                <input type="date" id="goalDeadline">
+            </div>
+            <div class="form-group">
+                <label>总学时目标（小时）*</label>
+                <input type="number" id="goalTotalHours" step="0.1" min="0" placeholder="例如：100">
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeGoalModal()">取消</button>
+                <button class="btn" onclick="saveGoal()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="resourceModal" class="modal">
+        <div class="modal-content">
+            <h2>添加学习资源</h2>
+            <div class="form-group">
+                <label>资源名称 *</label>
+                <input type="text" id="resourceName" placeholder="例如：Python入门视频教程">
+            </div>
+            <div class="form-group">
+                <label>类型</label>
+                <select id="resourceType">
+                    <option value="video">🎬 视频</option>
+                    <option value="book">📖 书籍</option>
+                    <option value="course">🎓 课程</option>
+                    <option value="article">📄 文章</option>
+                    <option value="url">🔗 网址</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>总量（时长小时/页数）</label>
+                <input type="number" id="resourceTotal" step="0.1" min="0" placeholder="例如：20">
+            </div>
+            <div class="form-group">
+                <label>URL（可选）</label>
+                <input type="url" id="resourceUrl" placeholder="https://...">
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeResourceModal()">取消</button>
+                <button class="btn" onclick="saveResource()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="shareModal" class="modal">
+        <div class="modal-content">
+            <h2>🔗 分享学习进度</h2>
+            <p style="color: #666; margin-bottom: 15px;">生成一个只读链接，分享给朋友查看你的学习进度。</p>
+            <div id="shareLinkContainer"></div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeShareModal()">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast" style="display: none;"></div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
